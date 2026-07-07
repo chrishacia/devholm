@@ -1,5 +1,9 @@
 import type { PublicRouteExtension } from '@core/types/extensions.server';
 import { URL_SHORTENER_PLUGIN_ID } from '@user/extensions/plugins/url-shortener/constants';
+import {
+  getUrlShortenerLinkByCode,
+  recordUrlShortenerClick,
+} from '@user/extensions/plugins/url-shortener/services/url-shortener-store';
 import type { UrlShortenerMatchState } from '@user/extensions/plugins/url-shortener/types';
 import { shortCodeSchema } from '@user/extensions/plugins/url-shortener/validation/schemas';
 import {
@@ -41,12 +45,42 @@ export const urlShortenerPublicRouteExtension: PublicRouteExtension<UrlShortener
       prefix: safePrefix,
     };
   },
-  async handle() {
-    return new Response('URL shortener redirect handling is not implemented yet', {
-      status: 501,
-      headers: {
-        'content-type': 'text/plain; charset=utf-8',
-      },
-    });
+  async handle(match, request) {
+    const link = await getUrlShortenerLinkByCode(match.code);
+
+    if (!link) {
+      return new Response('Short link not found', {
+        status: 404,
+        headers: {
+          'content-type': 'text/plain; charset=utf-8',
+        },
+      });
+    }
+
+    if (!link.isActive) {
+      return new Response('Short link is disabled', {
+        status: 410,
+        headers: {
+          'content-type': 'text/plain; charset=utf-8',
+        },
+      });
+    }
+
+    if (link.expiresAt && new Date(link.expiresAt).getTime() <= Date.now()) {
+      return new Response('Short link has expired', {
+        status: 410,
+        headers: {
+          'content-type': 'text/plain; charset=utf-8',
+        },
+      });
+    }
+
+    await recordUrlShortenerClick(link.id, request);
+
+    const status = [301, 302, 307, 308].includes(link.redirectStatusCode)
+      ? link.redirectStatusCode
+      : 302;
+
+    return Response.redirect(link.destinationUrl, status);
   },
 };

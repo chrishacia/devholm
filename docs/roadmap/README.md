@@ -26,13 +26,12 @@ Next active foundation:
 
 Planned after SDK:
 
-- Add extension events, background jobs, and scheduled-task seams ([#11](https://github.com/chrishacia/devholm/issues/11))
+- Add extension events, background jobs, and scheduled task seams ([#11](https://github.com/chrishacia/devholm/issues/11))
 - Add plugin package versioning, pinning, lockfiles, and safe update planning ([#7](https://github.com/chrishacia/devholm/issues/7))
 - Build the URL Shortener functional MVP as the first complete reference plugin ([#8](https://github.com/chrishacia/devholm/issues/8))
 - Convert Calendar and Gallery into lifecycle-managed plugins ([#9](https://github.com/chrishacia/devholm/issues/9), [#10](https://github.com/chrishacia/devholm/issues/10))
 
-Plugin lifecycle foundation: completed.
-URL Shortener functional product: not completed.
+The completed plugin lifecycle foundation is captured in issue #5 and PR #4, and the remaining URL Shortener functional work stays tracked by issue #8.
 
 ## Architectural principles
 

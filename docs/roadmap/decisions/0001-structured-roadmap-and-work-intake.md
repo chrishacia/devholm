@@ -3,6 +3,7 @@
 - Status: accepted
 - Date: 2026-07-03
 - Related issues: #12, #13, #16
+- Related PRs: #25
 
 ## Context
 

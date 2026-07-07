@@ -25,6 +25,7 @@ describe('url shortener plugin manifest and registration', () => {
     const plugin = bundledPlugins.find((item) => item.manifest.id === URL_SHORTENER_PLUGIN_ID);
 
     expect(plugin).toBeDefined();
+    expect(plugin?.apiExtensions?.length).toBe(1);
     expect(plugin?.publicRouteExtensions?.length).toBe(1);
     expect(plugin?.adminPageExtensions?.length).toBe(5);
   });

@@ -15,15 +15,12 @@ Complete the generic plugin lifecycle, production packaging, migration ownership
 
 This workstream is complete when the lifecycle foundation is merged with full CI evidence. It does not make the URL Shortener a complete functional product.
 
-### Status
-
-Completed on 2026-07-03.
+### Archived completion record
 
 - Issue: [#5](https://github.com/chrishacia/devholm/issues/5)
 - Implementation: [PR #4](https://github.com/chrishacia/devholm/pull/4)
 - Squash SHA: `1ff17aad4ffafc12ac1ec3eea0a7f11c871c9c37`
-- Lifecycle foundation completed
-- URL Shortener remains a skeleton
+- Archived milestone: [2026-07-03 plugin lifecycle foundation](./archive/2026-07-03-plugin-lifecycle-foundation.md)
 - Functional URL Shortener work remains tracked by [#8](https://github.com/chrishacia/devholm/issues/8)
 
 ---
@@ -55,7 +52,7 @@ Build on the merged lifecycle foundation. This work should settle public contrac
 
 ---
 
-## 3. Extension events, background jobs, and scheduled tasks
+## 3. Extension events, background jobs, and scheduled task seams
 
 Issue: [#11](https://github.com/chrishacia/devholm/issues/11)
 
