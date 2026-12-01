@@ -10,6 +10,7 @@ overrides:
   postcss: 8.5.23
   nanoid: 3.3.18
   yaml@1: 1.10.3
+  cross-spawn@7: 7.1.2
 allowBuilds:
   esbuild: true
   sharp: true
