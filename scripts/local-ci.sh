@@ -1,0 +1,323 @@
+#!/usr/bin/env bash
+# =============================================================================
+# local-ci.sh — one-command local run for the heavy suites CI no longer runs.
+# (doctrine v3.59 transit-only Actions, issue #167)
+#
+# Usage:
+#   pnpm local:full                 # everything below
+#   pnpm local:full --skip e2e      # skip one or more stages (comma-separated)
+#   bash scripts/local-ci.sh --down # stop/remove only what a previous run started
+#   bash scripts/local-ci.sh --clean # --down plus remove local artifacts
+#
+# Stages: fast → db → integration → build → image → compose → e2e → sync-drift
+#
+# Guarantees:
+#   - foreground only; Ctrl-C stops everything (trap kills the app server and
+#     brings down anything this script started)
+#   - `docker compose down -v --remove-orphans` for the compose stack it started
+#   - artifacts stay inside the repo under .local-ci/ (gitignored)
+#   - dev/test ports 5291+ only, all on loopback:
+#       127.0.0.1:45433  owned Postgres test container (scripts/test-db-container.sh)
+#       127.0.0.1:5291   E2E app server (PLAYWRIGHT_BASE_URL)
+#       127.0.0.1:5292   compose app (local-ci override only)
+#       127.0.0.1:5293   compose postgres (local-ci override only)
+# =============================================================================
+
+set -euo pipefail
+
+ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+cd "$ROOT_DIR"
+
+ARTIFACT_DIR="$ROOT_DIR/.local-ci"
+mkdir -p "$ARTIFACT_DIR"
+
+SKIP_LIST=""
+MODE="run"
+EXPECT_SKIP_VALUE="false"
+for arg in "$@"; do
+  if [ "$EXPECT_SKIP_VALUE" = "true" ]; then
+    SKIP_LIST="$arg"
+    EXPECT_SKIP_VALUE="false"
+    continue
+  fi
+  case "$arg" in
+    --skip=*) SKIP_LIST="${arg#--skip=}" ;;
+    --skip) EXPECT_SKIP_VALUE="true" ;;
+    --down) MODE="down" ;;
+    --clean) MODE="clean" ;;
+    -h|--help)
+      sed -n '2,30p' "$0"
+      echo ""
+      echo "Stages: fast db integration build image compose e2e sync-drift"
+      exit 0
+      ;;
+    *)
+      echo "Unknown argument: $arg (try --help)" >&2
+      exit 2
+      ;;
+  esac
+done
+if [ "$EXPECT_SKIP_VALUE" = "true" ]; then
+  echo "--skip needs a value, e.g. --skip e2e or --skip=e2e,image" >&2
+  exit 2
+fi
+# Tolerate space-separated lists: `--skip "e2e image"`.
+SKIP_LIST="$(printf '%s' "$SKIP_LIST" | tr ' ' ',')"
+
+should_skip() {
+  local stage="$1"
+  case ",$SKIP_LIST," in
+    *",all,"*) return 0 ;;
+    *",$stage,"*) return 0 ;;
+    *) return 1 ;;
+  esac
+}
+
+E2E_PORT="${DEVHOLM_LOCAL_E2E_PORT:-5291}"
+COMPOSE_APP_PORT="${DEVHOLM_LOCAL_COMPOSE_APP_PORT:-5292}"
+COMPOSE_PG_PORT="${DEVHOLM_LOCAL_COMPOSE_PG_PORT:-5293}"
+COMPOSE_PROJECT="devholm-local-ci"
+COMPOSE_OVERRIDE_FILE="$ARTIFACT_DIR/docker-compose.local-ci.yml"
+
+TEST_DB_URL="postgresql://test:test@127.0.0.1:45433/test"
+
+APP_PID=""
+OWNED_TEST_DB_STARTED="false"
+COMPOSE_STARTED="false"
+
+log() {
+  printf '\n==> %s\n' "$*"
+}
+
+cleanup() {
+  local code=$?
+  if [ -n "$APP_PID" ] && kill -0 "$APP_PID" 2>/dev/null; then
+    echo "Stopping E2E app server (pid $APP_PID)..."
+    kill "$APP_PID" 2>/dev/null || true
+    wait "$APP_PID" 2>/dev/null || true
+  fi
+  if [ "$COMPOSE_STARTED" = "true" ]; then
+    echo "Bringing down compose stack started by this run..."
+    docker compose -f docker-compose.yml -f "$COMPOSE_OVERRIDE_FILE" \
+      -p "$COMPOSE_PROJECT" down -v --remove-orphans || true
+  fi
+  if [ "$OWNED_TEST_DB_STARTED" = "true" ] && [ "${DEVHOLM_KEEP_TEST_DB:-false}" != "true" ]; then
+    echo "Removing owned Postgres test container..."
+    bash scripts/test-db-container.sh down || true
+  fi
+  if [ "$code" -ne 0 ] && [ "$MODE" = "run" ]; then
+    echo "local-ci failed (exit $code). Artifacts: $ARTIFACT_DIR" >&2
+  fi
+}
+trap cleanup EXIT INT TERM
+
+compose_down_only() {
+  if [ -f "$COMPOSE_OVERRIDE_FILE" ]; then
+    docker compose -f docker-compose.yml -f "$COMPOSE_OVERRIDE_FILE" \
+      -p "$COMPOSE_PROJECT" down -v --remove-orphans || true
+  fi
+  bash scripts/test-db-container.sh down || true
+  if [ -n "${1:-}" ] && [ "$1" = "clean" ]; then
+    rm -rf "$ARTIFACT_DIR"
+    echo "Removed $ARTIFACT_DIR"
+  fi
+}
+
+if [ "$MODE" = "down" ]; then
+  compose_down_only
+  exit 0
+fi
+if [ "$MODE" = "clean" ]; then
+  compose_down_only clean
+  exit 0
+fi
+
+# ---------------------------------------------------------------- prereqs ---
+log "Checking prerequisites"
+command -v node >/dev/null || { echo "node is required" >&2; exit 1; }
+command -v pnpm >/dev/null || { echo "pnpm is required" >&2; exit 1; }
+command -v docker >/dev/null || { echo "docker is required" >&2; exit 1; }
+docker info >/dev/null 2>&1 || { echo "docker daemon is not reachable" >&2; exit 1; }
+
+# -------------------------------------------------------------------- fast ---
+if ! should_skip fast; then
+  log "Stage fast: registry, lint, typecheck, mock-only unit tests"
+  pnpm plugins:generate
+  pnpm lint
+  pnpm type-check
+  env -u DATABASE_URL -u PHASE2_TEST_DATABASE_URL \
+    PHASE2_REQUIRE_POSTGRES_INTEGRATION= pnpm test:coverage
+else
+  log "Stage fast: SKIPPED"
+fi
+
+# ---------------------------------------------------------------------- db ---
+if ! should_skip db; then
+  log "Stage db: owned Postgres test container + migrations + bootstrap seeds"
+  if bash scripts/test-db-container.sh up; then
+    OWNED_TEST_DB_STARTED="true"
+  else
+    echo "Owned test container could not be started; reusing database at $TEST_DB_URL" >&2
+  fi
+  export DATABASE_URL="$TEST_DB_URL"
+  export DATABASE_HOST="127.0.0.1"
+  export DATABASE_PORT="45433"
+  export DATABASE_NAME="test"
+  export DATABASE_USER="test"
+  export DATABASE_PASSWORD="test"
+  export PHASE2_REQUIRE_POSTGRES_INTEGRATION="true"
+  export PHASE2_TEST_DATABASE_URL="$TEST_DB_URL"
+  export NEXTAUTH_URL="http://localhost:3000"
+  export NEXTAUTH_SECRET="test-secret"
+  export ADMIN_EMAIL="admin@example.test"
+  export ADMIN_PASSWORD="e2e-test-password-change-me"
+  node --import tsx/esm -e "import knex from 'knex'; const db = knex({ client: 'pg', connection: process.env.DATABASE_URL }); await db.raw('DROP SCHEMA IF EXISTS public CASCADE'); await db.raw('CREATE SCHEMA public'); await db.destroy();"
+  pnpm db:migrate
+  pnpm db:seed:bootstrap
+else
+  log "Stage db: SKIPPED"
+fi
+
+# ------------------------------------------------------------ integration ---
+if ! should_skip integration; then
+  log "Stage integration: postgres suites + runtime gates (moved out of CI)"
+  export DATABASE_URL="${DATABASE_URL:-$TEST_DB_URL}"
+  export PHASE2_REQUIRE_POSTGRES_INTEGRATION="true"
+  export PHASE2_TEST_DATABASE_URL="${PHASE2_TEST_DATABASE_URL:-$TEST_DB_URL}"
+  export NEXTAUTH_URL="${NEXTAUTH_URL:-http://localhost:3000}"
+  export NEXTAUTH_SECRET="${NEXTAUTH_SECRET:-test-secret}"
+  export ADMIN_EMAIL="${ADMIN_EMAIL:-admin@example.test}"
+  export ADMIN_PASSWORD="${ADMIN_PASSWORD:-e2e-test-password-change-me}"
+  pnpm test:postgres:all:ci
+  pnpm test:plugin-lifecycle:pg:ci
+  pnpm test:runtime:gates
+else
+  log "Stage integration: SKIPPED"
+fi
+
+# ------------------------------------------------------------------- build ---
+if ! should_skip build; then
+  log "Stage build: production build"
+  rm -rf .next
+  pnpm build
+else
+  log "Stage build: SKIPPED"
+fi
+
+# ------------------------------------------------------------------- image ---
+if ! should_skip image; then
+  log "Stage image: docker image build (no push; moved out of CI)"
+  IMAGE_TAG="devholm-local-ci:$(git rev-parse --short HEAD 2>/dev/null || echo dev)"
+  docker build \
+    --build-arg "COMMIT_SHA=$(git rev-parse HEAD 2>/dev/null || echo local)" \
+    --build-arg "REPO_SLUG=local/devholm-local-ci" \
+    -t "$IMAGE_TAG" .
+  echo "$IMAGE_TAG" > "$ARTIFACT_DIR/image-tag.txt"
+  echo "Built $IMAGE_TAG (not pushed)"
+else
+  log "Stage image: SKIPPED"
+fi
+
+# ----------------------------------------------------------------- compose ---
+if ! should_skip compose; then
+  log "Stage compose: stack up on 5292/5293, health check, then down"
+  cat > "$COMPOSE_OVERRIDE_FILE" << EOF
+# Generated by scripts/local-ci.sh — DO NOT EDIT. Local-run only.
+# Keeps dev/test ports on 5291+ loopback; never touches prod ports.
+services:
+  app:
+    container_name: app-local-ci
+    ports:
+      - "127.0.0.1:${COMPOSE_APP_PORT}:3000"
+    environment:
+      - NODE_ENV=production
+      - DATABASE_URL=postgresql://postgres:postgres@postgres:5432/mysite
+      - NEXTAUTH_URL=http://127.0.0.1:${COMPOSE_APP_PORT}
+      - NEXTAUTH_SECRET=local-ci-secret-not-for-production
+      - AUTH_SECRET=local-ci-secret-not-for-production
+  postgres:
+    container_name: postgres-local-ci
+    ports:
+      - "127.0.0.1:${COMPOSE_PG_PORT}:5432"
+EOF
+  docker compose -f docker-compose.yml -f "$COMPOSE_OVERRIDE_FILE" \
+    -p "$COMPOSE_PROJECT" up -d --remove-orphans
+  COMPOSE_STARTED="true"
+  READY=""
+  for _ in $(seq 1 30); do
+    if curl -sS --max-time 5 -o /dev/null -w "%{http_code}" \
+      "http://127.0.0.1:${COMPOSE_APP_PORT}/api/health" 2>/dev/null | grep -q 200; then
+      READY="yes"
+      break
+    fi
+    sleep 5
+  done
+  if [ -z "$READY" ]; then
+    echo "Compose app did not become healthy on :${COMPOSE_APP_PORT}" >&2
+    docker compose -f docker-compose.yml -f "$COMPOSE_OVERRIDE_FILE" \
+      -p "$COMPOSE_PROJECT" logs --tail 50 || true
+    exit 1
+  fi
+  echo "Compose stack healthy on 127.0.0.1:${COMPOSE_APP_PORT}"
+  docker compose -f docker-compose.yml -f "$COMPOSE_OVERRIDE_FILE" \
+    -p "$COMPOSE_PROJECT" down -v --remove-orphans
+  COMPOSE_STARTED="false"
+else
+  log "Stage compose: SKIPPED"
+fi
+
+# --------------------------------------------------------------------- e2e ---
+if ! should_skip e2e; then
+  log "Stage e2e: Playwright against local server on 127.0.0.1:${E2E_PORT}"
+  export DATABASE_URL="${DATABASE_URL:-$TEST_DB_URL}"
+  export DATABASE_HOST="127.0.0.1"
+  export DATABASE_PORT="45433"
+  export DATABASE_NAME="test"
+  export DATABASE_USER="test"
+  export DATABASE_PASSWORD="test"
+  export NEXTAUTH_URL="http://127.0.0.1:${E2E_PORT}"
+  export NEXTAUTH_SECRET="${NEXTAUTH_SECRET:-test-secret}"
+  export ADMIN_EMAIL="${ADMIN_EMAIL:-admin@example.test}"
+  export ADMIN_PASSWORD="${ADMIN_PASSWORD:-e2e-test-password-change-me}"
+  export PLAYWRIGHT_BASE_URL="http://127.0.0.1:${E2E_PORT}"
+  export CI=""
+  PORT="$E2E_PORT" pnpm dev > "$ARTIFACT_DIR/e2e-server.log" 2>&1 &
+  APP_PID="$!"
+  READY=""
+  for _ in $(seq 1 60); do
+    if curl -sS --max-time 3 -o /dev/null "http://127.0.0.1:${E2E_PORT}/api/health" 2>/dev/null; then
+      READY="yes"
+      break
+    fi
+    sleep 3
+  done
+  if [ -z "$READY" ]; then
+    echo "E2E app server did not start on :${E2E_PORT}; see $ARTIFACT_DIR/e2e-server.log" >&2
+    exit 1
+  fi
+  pnpm test:e2e:ci
+  kill "$APP_PID" 2>/dev/null || true
+  wait "$APP_PID" 2>/dev/null || true
+  APP_PID=""
+else
+  log "Stage e2e: SKIPPED"
+fi
+
+# -------------------------------------------------------------- sync-drift ---
+if ! should_skip sync-drift; then
+  log "Stage sync-drift: framework drift report (dry-run only, never pushes)"
+  if git remote get-url upstream >/dev/null 2>&1; then
+    git fetch upstream main --depth=1 2>/dev/null && {
+      echo "Files differing from upstream/main outside framework-safe paths:"
+      git diff --name-only upstream/main...HEAD -- . ':(exclude)src/user/' \
+        ':(exclude).github/' ':(exclude)nginx/' 2>/dev/null | head -30 || true
+      echo "(Manual framework sync stays a Thor action on main; this stage never commits or pushes.)"
+    } || echo "Upstream fetch failed (offline?); sync-drift skipped gracefully."
+  else
+    echo "No 'upstream' remote configured; sync-drift skipped gracefully."
+  fi
+else
+  log "Stage sync-drift: SKIPPED"
+fi
+
+log "local:full completed successfully"

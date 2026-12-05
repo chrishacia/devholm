@@ -57,6 +57,9 @@
     "seed:admin": "tsx src/db/seed-admin.ts",
     "debug:smoke": "node scripts/debug-smoke.js",
     "validate:ci": "bash scripts/validate-ci.sh",
+    "local:full": "bash scripts/local-ci.sh",
+    "local:down": "bash scripts/local-ci.sh --down",
+    "local:clean": "bash scripts/local-ci.sh --clean",
     "prepare": "husky",
     "release": "release-it",
     "release:dry": "release-it --dry-run"
