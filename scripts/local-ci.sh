@@ -146,7 +146,7 @@ if ! should_skip fast; then
   pnpm lint
   pnpm type-check
   env -u DATABASE_URL -u PHASE2_TEST_DATABASE_URL \
-    PHASE2_REQUIRE_POSTGRES_INTEGRATION= pnpm test:coverage
+    PHASE2_REQUIRE_POSTGRES_INTEGRATION= pnpm test:unit:ci
 else
   log "Stage fast: SKIPPED"
 fi
@@ -191,6 +191,10 @@ if ! should_skip integration; then
   pnpm test:postgres:all:ci
   pnpm test:plugin-lifecycle:pg:ci
   pnpm test:runtime:gates
+  # DB-backed unit files excluded from `fast`/`test:unit:ci`; run here unchanged.
+  pnpm exec vitest run src/test/plugin-versioning-acceptance.test.ts \
+    src/test/plugin-versioning-lockfile.test.ts \
+    src/user/extensions/plugins/url-shortener/tests/url-shortener-plugin-foundation.test.ts
 else
   log "Stage integration: SKIPPED"
 fi

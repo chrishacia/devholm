@@ -203,8 +203,12 @@ jobs:
       - name: Generate plugin registry
         run: pnpm plugins:generate
 
+      # `test:unit:ci` runs the mock-only subset: the three DB-backed unit files
+      # (plugin-versioning-acceptance, plugin-versioning-lockfile,
+      # url-shortener-plugin-foundation) are excluded here and run with a real
+      # database in `pnpm local:full` instead. See docs/RUNBOOK.md.
       - name: Run unit tests (mocks/fixtures only)
-        run: pnpm test:coverage
+        run: pnpm test:unit:ci
 
       - name: Upload coverage report
         uses: actions/upload-artifact@v7

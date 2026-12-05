@@ -65,10 +65,14 @@ pnpm local:clean                # --down plus remove .local-ci/ artifacts
 
 **What it runs, in order:**
 
-1. `fast` — plugin registry, ESLint, type-check, mock-only unit tests with coverage.
+1. `fast` — plugin registry, ESLint, type-check, mock-only unit tests with coverage
+   (`test:unit:ci`: the three DB-backed unit files below are excluded here).
 2. `db` — owned Postgres test container (`scripts/test-db-container.sh up`,
    `127.0.0.1:45433`), schema reset, `db:migrate`, `db:seed:bootstrap`.
-3. `integration` — `test:postgres:all:ci`, `test:plugin-lifecycle:pg:ci`, `test:runtime:gates`.
+3. `integration` — `test:postgres:all:ci`, `test:plugin-lifecycle:pg:ci`, `test:runtime:gates`,
+   plus the DB-backed unit files excluded from `fast` (run unchanged):
+   `plugin-versioning-acceptance`, `plugin-versioning-lockfile`,
+   `url-shortener-plugin-foundation`.
 4. `build` — production `pnpm build`.
 5. `image` — `docker build` tagged with the commit sha (never pushed).
 6. `compose` — app + postgres stack up on `127.0.0.1:5292` / `127.0.0.1:5293`
