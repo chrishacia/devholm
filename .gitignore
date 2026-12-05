@@ -19,6 +19,7 @@ node_modules/
 /coverage
 /playwright-report
 /test-results
+/.local-ci/
 
 # =============================================================================
 # Next.js Build Output

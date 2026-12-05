@@ -294,21 +294,22 @@ Login with the `ADMIN_EMAIL` and `ADMIN_PASSWORD` from your `.env` file.
 
 ## 🔧 Available Scripts
 
-| Command                    | Description                |
-| -------------------------- | -------------------------- |
-| `pnpm dev`                 | Start development server   |
-| `pnpm build`               | Build for production       |
-| `pnpm start`               | Start production server    |
-| `pnpm lint`                | Run ESLint                 |
-| `pnpm lint:fix`            | Fix ESLint errors          |
-| `pnpm typecheck`           | Run TypeScript checks      |
-| `pnpm test`                | Run unit tests (Vitest)    |
-| `pnpm test:watch`          | Run tests in watch mode    |
-| `pnpm test:e2e`            | Run E2E tests (Playwright) |
-| `pnpm db:migrate`          | Run database migrations    |
-| `pnpm db:migrate:rollback` | Rollback last migration    |
-| `pnpm db:seed`             | Run all seed files         |
-| `pnpm seed:admin`          | Create initial admin user  |
+| Command                    | Description                                                                                                                                     |
+| -------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- |
+| `pnpm dev`                 | Start development server                                                                                                                        |
+| `pnpm build`               | Build for production                                                                                                                            |
+| `pnpm start`               | Start production server                                                                                                                         |
+| `pnpm lint`                | Run ESLint                                                                                                                                      |
+| `pnpm lint:fix`            | Fix ESLint errors                                                                                                                               |
+| `pnpm typecheck`           | Run TypeScript checks                                                                                                                           |
+| `pnpm test`                | Run unit tests (Vitest)                                                                                                                         |
+| `pnpm test:watch`          | Run tests in watch mode                                                                                                                         |
+| `pnpm test:e2e`            | Run E2E tests (Playwright)                                                                                                                      |
+| `pnpm local:full`          | Full local gate: lint, type-check, unit, Postgres integration, build, image, compose, E2E (heavy suites CI no longer runs; see docs/RUNBOOK.md) |
+| `pnpm db:migrate`          | Run database migrations                                                                                                                         |
+| `pnpm db:migrate:rollback` | Rollback last migration                                                                                                                         |
+| `pnpm db:seed`             | Run all seed files                                                                                                                              |
+| `pnpm seed:admin`          | Create initial admin user                                                                                                                       |
 
 ---
 
