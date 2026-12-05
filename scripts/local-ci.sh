@@ -18,7 +18,8 @@
 #   - artifacts stay inside the repo under .local-ci/ (gitignored)
 #   - dev/test ports 5291+ only, all on loopback:
 #       127.0.0.1:45433  owned Postgres test container (scripts/test-db-container.sh)
-#       127.0.0.1:5291   E2E app server (PLAYWRIGHT_BASE_URL)
+#       localhost:5291   E2E app server (PLAYWRIGHT_BASE_URL; localhost, not 127.0.0.1,
+#                          so the localhost-scoped e2e session cookie is sent)
 #       127.0.0.1:5292   compose app (local-ci override only)
 #       127.0.0.1:5293   compose postgres (local-ci override only)
 # =============================================================================
@@ -308,21 +309,22 @@ fi
 
 # --------------------------------------------------------------------- e2e ---
 if ! should_skip e2e; then
-  log "Stage e2e: Playwright against local server on 127.0.0.1:${E2E_PORT}"
+  log "Stage e2e: Playwright against local server on localhost:${E2E_PORT}"
   export DATABASE_URL="${DATABASE_URL:-$TEST_DB_URL}"
   export DATABASE_HOST="127.0.0.1"
   export DATABASE_PORT="45433"
   export DATABASE_NAME="test"
   export DATABASE_USER="test"
   export DATABASE_PASSWORD="test"
-  export NEXTAUTH_URL="http://127.0.0.1:${E2E_PORT}"
+  export NEXTAUTH_URL="http://localhost:${E2E_PORT}"
   export NEXTAUTH_SECRET="${NEXTAUTH_SECRET:-test-secret}"
   export ADMIN_EMAIL="${ADMIN_EMAIL:-admin@example.test}"
   export ADMIN_PASSWORD="${ADMIN_PASSWORD:-e2e-test-password-change-me}"
-  export PLAYWRIGHT_BASE_URL="http://127.0.0.1:${E2E_PORT}"
+  # localhost (not 127.0.0.1): e2e specs bind the auth cookie to domain localhost.
+  export PLAYWRIGHT_BASE_URL="http://localhost:${E2E_PORT}"
   # The repo config pins webServer to :3000, which breaks the 5291+ rule, so the
   # local run generates a wrapper config: same suites/projects, server managed by
-  # Playwright itself on 127.0.0.1:${E2E_PORT}. No repo config file is modified.
+  # Playwright itself on localhost:${E2E_PORT}. No repo config file is modified.
   E2E_CONFIG="$ARTIFACT_DIR/playwright.local-ci.config.ts"
   cat > "$E2E_CONFIG" << EOF
 import { defineConfig } from '@playwright/test';
@@ -337,10 +339,10 @@ export default defineConfig({
   // testDir in the base config is relative to the repo root; the wrapper lives
   // in .local-ci/, so re-anchor it absolutely.
   testDir: '$ROOT_DIR/e2e',
-  use: { ...baseUse, baseURL: 'http://127.0.0.1:${E2E_PORT}' },
+  use: { ...baseUse, baseURL: 'http://localhost:${E2E_PORT}' },
   webServer: {
     command: 'PORT=${E2E_PORT} pnpm dev',
-    url: 'http://127.0.0.1:${E2E_PORT}/api/health',
+    url: 'http://localhost:${E2E_PORT}/api/health',
     reuseExistingServer: false,
     timeout: 180000,
   },
