@@ -1,9 +1,11 @@
 # HANDOFF — ci/167-transit-only-actions (base: release/analytics-2026-11-28)
 
 Goal: Make chrishacia/devholm's GitHub Actions transit-only per doctrine v3.59 (#167).
-Issue: https://github.com/chrishacia/devholm/issues/167
-Brief: /Users/sevensparxx/dev/\_fleet/coder-hooks/briefs/deploy-sweep/devholm.md
-Run dir: /Users/sevensparxx/dev/\_fleet/runs/devholm-ci-167
+Follow-up goal (PR #168, one pass, same PR): add `release/**` to ci.yml
+`on.pull_request.branches` so PR checks run when the base is a release branch.
+Issue: https://github.com/chrishacia/devholm/issues/167 (Refs #167, never Closes)
+Brief: /Users/sevensparxx/dev/_fleet/coder-hooks/briefs/deploy-sweep/devholm-release-pr.md
+Run dir: /Users/sevensparxx/dev/_fleet/runs/devholm-ci-167-relpr
 
 ## Plan (jobs: keep / mock / move-local / remove)
 
@@ -89,15 +91,29 @@ RUNBOOK: local-run docs + CI-vs-local-vs-server table + deploy-pause note.
 to 127.0.0.1` (exit 0); `pnpm lint` → 0 errors (4 pre-existing warnings);
   `pnpm type-check` → clean (exit 0). shellcheck clean.
 
+## Done (2026-12-05 CT, PR #168 follow-up: CI on PRs into release branches)
+
+- `.github/workflows/ci.yml` `on.pull_request.branches`: `[main, develop]` →
+  `[main, develop, 'release/**']`. Push trigger untouched (`[main, develop]`,
+  no `release/*` push trigger). No job, timeout, or deploy-workflow changes
+  (recover-admin.yml, release.yml untouched). No new deps.
+- Local evidence: `actionlint .github/workflows/ci.yml` → clean (exit 0);
+  Ruby YAML parse → PR branches `["main", "develop", "release/**"]`,
+  push branches `["main", "develop"]` (node yaml + python yaml unavailable,
+  node_modules absent by design — not installed).
+- Commit: `ci(workflows): run CI on PRs into release branches (#167)`,
+  author Christopher Hacia <git@chrishacia.com>, identity + `gh auth status`
+  (chrishacia) verified before commit. PR title left alone. Not merged,
+  no --no-verify/--admin/force-push.
+
 ## Exact next step
 
 Wrapper: run local gates after exit, push with explicit refspec, open/update draft
-PR #168 (Refs #167, never Closes), remove worktree. No further code changes needed
-for the loopback-bind job.
+PR #168 (Refs #167, never Closes), remove worktree. No further code changes needed.
 
 ## Resume
 
 Branch `ci/167-transit-only-actions`, base `release/analytics-2026-11-28`.
-Resume: `git status -sb`, continue at "Exact next step" above, run `/Users/sevensparxx/dev/_fleet/runs/devholm-ci-167`
-wrapper flow when asked. Do not merge, mark ready, rebase, force-push, push to main or release/\*,
+Resume: `git status -sb`, continue at "Exact next step" above, run `/Users/sevensparxx/dev/_fleet/runs/devholm-ci-167-relpr`
+wrapper flow when asked. Brief: `/Users/sevensparxx/dev/_fleet/coder-hooks/briefs/deploy-sweep/devholm-release-pr.md`. Do not merge, mark ready, rebase, force-push, push to main or release/\*,
 or use --no-verify. Commits end with (#167).
