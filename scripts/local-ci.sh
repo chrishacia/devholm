@@ -334,6 +334,9 @@ const baseUse = (baseConfig.use ?? {}) as Record<string, unknown>;
 // eslint-disable-next-line no-restricted-exports
 export default defineConfig({
   ...(baseConfig as object),
+  // testDir in the base config is relative to the repo root; the wrapper lives
+  // in .local-ci/, so re-anchor it absolutely.
+  testDir: '$ROOT_DIR/e2e',
   use: { ...baseUse, baseURL: 'http://127.0.0.1:${E2E_PORT}' },
   webServer: {
     command: 'PORT=${E2E_PORT} pnpm dev',
