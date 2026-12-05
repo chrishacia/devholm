@@ -167,21 +167,24 @@ describe('plugin probe strict 503 contract verification', () => {
   });
 });
 
-describe('deployment verification guardrails remain strict', () => {
+// Transit-only CI (#167): deploys are paused until studio-deploy ships, so the
+// deploy-verification helpers live in the server driver / local run, not in
+// .github/workflows/ci.yml. These guardrails pin the new contract instead.
+describe('ci stays transit-only: no deploy verification in Actions', () => {
   const workflow = fs.readFileSync('.github/workflows/ci.yml', 'utf8') as string;
 
-  it('keeps homepage strict 200 html checks and dispatcher-marker rejection', () => {
-    expect(workflow).toContain('verify_homepage()');
-    expect(workflow).toContain('if [ "$status" != "200" ]; then');
-    expect(workflow).toContain("grep -qi 'text/html'");
-    expect(workflow).toContain(
-      "grep -q 'Route resolution service temporarily unavailable' /tmp/home-body.txt"
-    );
+  it('has no deploy job or deploy verification helpers', () => {
+    expect(workflow).not.toContain('Deploy to Production');
+    expect(workflow).not.toContain('verify_homepage()');
+    expect(workflow).not.toContain('verify_unknown_route()');
+    expect(workflow).not.toContain('host.docker.internal');
   });
 
-  it('keeps unknown-route strict 404 checks', () => {
-    expect(workflow).toContain('verify_unknown_route()');
-    expect(workflow).toContain('if [ "$status" != "404" ]; then');
-    expect(workflow).toContain("grep -Eqi 'text/html|text/plain'");
+  it('has no service containers and a hard timeout on every job', () => {
+    // A real `services:` block is a 4-space-indented mapping key, not a prose mention.
+    expect(workflow).not.toMatch(/\n    services:\n/);
+    for (const job of ['loopback-bind', 'changes', 'lint', 'unit-tests', 'build', 'security']) {
+      expect(workflow).toMatch(new RegExp(`^  ${job}:[\\s\\S]*?timeout-minutes: \\d+`, 'm'));
+    }
   });
 });
