@@ -16,6 +16,7 @@ jobs:
   reset-admin-password:
     name: Reset admin password on production
     runs-on: ubuntu-latest
+    timeout-minutes: 10
 
     steps:
       - name: Install SSH client
