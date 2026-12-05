@@ -21,14 +21,87 @@ Owner: Thor · DevOps. Set 2026-11-28 after Chris asked to stop spending money o
    without reading branch protection / rulesets first.
 7. **One run per change.** No reruns or run loops to hunt for green; fix, push once, look.
 
-### devholm: what this repo does
+### devholm: what this repo does (transit-only CI, #167)
 
-- **Base:** `release/analytics-2026-11-28` (the active branch; open PR #160 targets it). It reaches `main` with the release PR.
-- **Required checks on `main`** (ruleset *protect main branch*): **Lint & Type Check**, **Unit Tests**, **E2E Tests**. Job names are unchanged, and nothing here skips or renames them.
-- `ci.yml` (**CI/CD Pipeline**) triggers are unchanged: PRs into `main` or `develop` and pushes to `main` or `develop`, with a docs-only `paths-ignore`. There is no PR or push trigger for `release/*`, so the full gate (Postgres integration, E2E with Playwright, Docker build) runs only for PRs into `main` and on pushes to `main`, never for release branches. Docker image build, push and the production deploy stay on `main` push or manual dispatch only. Do not add `release/**` triggers without a light-CI job split.
-- New workflow-level concurrency, keyed by workflow plus PR number or SHA: superseded **PR** runs are cancelled, every `main` push runs to completion. The deploy job keeps its own non-cancelling `production-deploy-<repo>` group.
-- Artifact retention 7 to 3 days (coverage report, Playwright report, security audit report); the one-day `build-output` artifact is already shorter.
-- `release.yml` and `recover-admin.yml` are manual-dispatch only and untouched.
+- **Base:** `release/analytics-2026-11-28`. It reaches `main` with the release PR.
+- **CI is transit-only.** `ci.yml` (**CI/CD Pipeline**) runs fast checks on mocked data/services only:
+  loopback-bind, changes, lint, mock-only unit tests, build (dummy env), security.
+  Every job has a hard `timeout-minutes` (5–15 min). No `services:` blocks, no real
+  Postgres/Redis, no compose stacks, no browser/E2E suites, no image builds, no deploys.
+- **Removed from CI:** `postgres-integration`, `e2e-tests`, `docker` (image build/push),
+  `deploy`, `sync-framework`. They run in `pnpm local:full` (below) unchanged in what they test.
+- **Required checks note:** the old `main` ruleset listed **E2E Tests** as required. That job no
+  longer exists in CI — update the ruleset when this lands, or the release PR into `main` will
+  wait on a check that never runs. Remaining job names are unchanged.
+- `ci.yml` triggers are unchanged: PRs into `main` or `develop` and pushes to `main` or `develop`,
+  with a docs-only `paths-ignore`. There is no PR or push trigger for `release/*`.
+- Workflow-level concurrency, keyed by workflow plus PR number or SHA: superseded **PR** runs are
+  cancelled, every `main` push runs to completion.
+- Artifact retention is 3 days (coverage report, security audit report); the one-day `build-output`
+  artifact is already shorter.
+- `release.yml` and `recover-admin.yml` are manual-dispatch only; timeouts added, otherwise untouched.
+
+### Production deploys: PAUSED (#167)
+
+Prod deploys for devholm pause until `chrishacia/studio-deploy` ships. Thor runs any interim
+deploy by hand from the server — never from CI. The old `deploy` job is deleted from `ci.yml`;
+the standalone `recover-admin.yml` stays until studio-deploy ships (manual dispatch only).
+
+### Local full run: `pnpm local:full`
+
+The heavy suites CI no longer runs, in one foreground command. See `scripts/local-ci.sh`.
+
+**Prereqs:** Node >= 22.12.0, pnpm, Docker with a running daemon,
+Playwright browsers (`pnpm exec playwright install`).
+
+**Command:**
+
+```sh
+pnpm local:full                 # everything
+pnpm local:full --skip e2e      # skip stages: fast db integration build image compose e2e sync-drift
+pnpm local:down                 # stop/remove only what a previous run started
+pnpm local:clean                # --down plus remove .local-ci/ artifacts
+```
+
+**What it runs, in order:**
+
+1. `fast` — plugin registry, ESLint, type-check, mock-only unit tests with coverage.
+2. `db` — owned Postgres test container (`scripts/test-db-container.sh up`,
+   `127.0.0.1:45433`), schema reset, `db:migrate`, `db:seed:bootstrap`.
+3. `integration` — `test:postgres:all:ci`, `test:plugin-lifecycle:pg:ci`, `test:runtime:gates`.
+4. `build` — production `pnpm build`.
+5. `image` — `docker build` tagged with the commit sha (never pushed).
+6. `compose` — app + postgres stack up on `127.0.0.1:5292` / `127.0.0.1:5293`
+   (generated override in `.local-ci/`, removed afterwards), `/api/health` check, then down.
+7. `e2e` — dev server on `127.0.0.1:5291` (`PLAYWRIGHT_BASE_URL`), then `test:e2e:ci`
+   (Firefox smoke + Chromium URL-shortener + full suite).
+8. `sync-drift` — framework drift report vs `upstream/main`, dry-run only: never commits or pushes.
+   A real framework sync stays a manual Thor action on `main`.
+
+**Reset / clean:** the script is self-cleaning — Ctrl-C (or any failure) kills the app server it
+started, runs `docker compose down -v --remove-orphans` for the stack it started, and removes the
+owned test container (unless `DEVHOLM_KEEP_TEST_DB=true`). After an unclean kill:
+`pnpm local:down` (containers/volumes), `pnpm local:clean` (also deletes `.local-ci/` artifacts).
+Artifacts (`e2e-server.log`, generated compose override, image tag) live in `.local-ci/` (gitignored).
+
+**Ports (dev/test use 5291+ on loopback only):** test DB `127.0.0.1:45433`, E2E app
+`127.0.0.1:5291`, compose app `127.0.0.1:5292`, compose postgres `127.0.0.1:5293`.
+Override with `DEVHOLM_LOCAL_E2E_PORT`, `DEVHOLM_LOCAL_COMPOSE_APP_PORT`,
+`DEVHOLM_LOCAL_COMPOSE_PG_PORT`.
+
+### CI vs local vs server driver
+
+| Concern                              | CI (`ci.yml`)   | Local (`pnpm local:full`)        | Server driver (studio-deploy, when it ships) |
+| ------------------------------------ | --------------- | -------------------------------- | -------------------------------------------- |
+| Lint / type-check                    | yes             | yes (`fast`)                     | no                                           |
+| Unit tests (mocks)                   | yes             | yes (`fast`)                     | no                                           |
+| Postgres integration + runtime gates | no              | yes (`db` + `integration`)       | no (validates migrations instead)            |
+| Production build                     | yes (dummy env) | yes (`build`)                    | yes (sha-tagged image)                       |
+| Docker image build                   | no              | yes, no push (`image`)           | yes, sha-tagged                              |
+| Compose stack                        | no              | yes, health-checked (`compose`)  | no (release dirs, not compose)               |
+| Playwright E2E                       | no              | yes (`e2e`)                      | yes (gate before traffic switch)             |
+| Framework sync                       | no              | drift report only (`sync-drift`) | n/a                                          |
+| Deploy to prod                       | no (paused)     | no                               | yes (Chris-gated)                            |
 
 ### Checking the standard
 
