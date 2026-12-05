@@ -192,7 +192,10 @@ if ! should_skip integration; then
   pnpm test:plugin-lifecycle:pg:ci
   pnpm test:runtime:gates
   # DB-backed unit files excluded from `fast`/`test:unit:ci`; run here unchanged.
-  pnpm exec vitest run src/test/plugin-versioning-acceptance.test.ts \
+  # Serialized like `test:postgres:all:ci`: these files share tables (e.g. the
+  # acceptance suite wipes plugin_update_history) and race under file parallelism.
+  pnpm exec vitest run --maxWorkers=1 --fileParallelism=false \
+    src/test/plugin-versioning-acceptance.test.ts \
     src/test/plugin-versioning-lockfile.test.ts \
     src/user/extensions/plugins/url-shortener/tests/url-shortener-plugin-foundation.test.ts
 else
