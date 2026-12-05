@@ -77,16 +77,19 @@ pnpm local:clean                # --down plus remove .local-ci/ artifacts
 5. `image` — `docker build` tagged with the commit sha (never pushed).
 6. `compose` — app + postgres stack up on `127.0.0.1:5292` / `127.0.0.1:5293`
    (generated override in `.local-ci/`, removed afterwards), `/api/health` check, then down.
-7. `e2e` — dev server on `127.0.0.1:5291` (`PLAYWRIGHT_BASE_URL`), then `test:e2e:ci`
-   (Firefox smoke + Chromium URL-shortener + full suite).
+7. `e2e` — same suites as `test:e2e:ci` (Firefox smoke + Chromium URL-shortener + full suite)
+   against a Playwright-managed server on `127.0.0.1:5291`. The repo Playwright config pins its
+   own webServer to `:3000`, so the run generates a wrapper config in `.local-ci/` (same projects,
+   overridden `baseURL`/`webServer`); no repo config file is touched.
 8. `sync-drift` — framework drift report vs `upstream/main`, dry-run only: never commits or pushes.
    A real framework sync stays a manual Thor action on `main`.
 
-**Reset / clean:** the script is self-cleaning — Ctrl-C (or any failure) kills the app server it
-started, runs `docker compose down -v --remove-orphans` for the stack it started, and removes the
-owned test container (unless `DEVHOLM_KEEP_TEST_DB=true`). After an unclean kill:
-`pnpm local:down` (containers/volumes), `pnpm local:clean` (also deletes `.local-ci/` artifacts).
-Artifacts (`e2e-server.log`, generated compose override, image tag) live in `.local-ci/` (gitignored).
+**Reset / clean:** the script is self-cleaning — Ctrl-C (or any failure) runs
+`docker compose down -v --remove-orphans` for the stack it started and removes the owned test
+container (unless `DEVHOLM_KEEP_TEST_DB=true`); the e2e server is a Playwright child and dies with
+the run. After an unclean kill: `pnpm local:down` (containers/volumes), `pnpm local:clean` (also
+deletes `.local-ci/` artifacts). Artifacts (generated compose file, wrapper Playwright config,
+image tag) live in `.local-ci/` (gitignored).
 
 **Ports (dev/test use 5291+ on loopback only):** test DB `127.0.0.1:45433`, E2E app
 `127.0.0.1:5291`, compose app `127.0.0.1:5292`, compose postgres `127.0.0.1:5293`.

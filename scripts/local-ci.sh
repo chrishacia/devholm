@@ -12,8 +12,8 @@
 # Stages: fast → db → integration → build → image → compose → e2e → sync-drift
 #
 # Guarantees:
-#   - foreground only; Ctrl-C stops everything (trap kills the app server and
-#     brings down anything this script started)
+#   - foreground only; Ctrl-C stops everything (trap brings down the compose stack
+#     and test container this script started; the e2e server is owned by Playwright)
 #   - `docker compose down -v --remove-orphans` for the compose stack it started
 #   - artifacts stay inside the repo under .local-ci/ (gitignored)
 #   - dev/test ports 5291+ only, all on loopback:
@@ -81,7 +81,6 @@ COMPOSE_OVERRIDE_FILE="$ARTIFACT_DIR/docker-compose.local-ci.yml"
 
 TEST_DB_URL="postgresql://test:test@127.0.0.1:45433/test"
 
-APP_PID=""
 OWNED_TEST_DB_STARTED="false"
 COMPOSE_STARTED="false"
 
@@ -91,11 +90,8 @@ log() {
 
 cleanup() {
   local code=$?
-  if [ -n "$APP_PID" ] && kill -0 "$APP_PID" 2>/dev/null; then
-    echo "Stopping E2E app server (pid $APP_PID)..."
-    kill "$APP_PID" 2>/dev/null || true
-    wait "$APP_PID" 2>/dev/null || true
-  fi
+  # The e2e server is a child of the Playwright run (managed webServer), so it dies
+  # with it; nothing script-owned to kill here beyond compose and the test DB.
   if [ "$COMPOSE_STARTED" = "true" ]; then
     echo "Bringing down compose stack started by this run..."
     docker compose -f "$COMPOSE_OVERRIDE_FILE" \
@@ -324,25 +320,32 @@ if ! should_skip e2e; then
   export ADMIN_EMAIL="${ADMIN_EMAIL:-admin@example.test}"
   export ADMIN_PASSWORD="${ADMIN_PASSWORD:-e2e-test-password-change-me}"
   export PLAYWRIGHT_BASE_URL="http://127.0.0.1:${E2E_PORT}"
-  export CI=""
-  PORT="$E2E_PORT" pnpm dev > "$ARTIFACT_DIR/e2e-server.log" 2>&1 &
-  APP_PID="$!"
-  READY=""
-  for _ in $(seq 1 60); do
-    if curl -sS --max-time 3 -o /dev/null "http://127.0.0.1:${E2E_PORT}/api/health" 2>/dev/null; then
-      READY="yes"
-      break
-    fi
-    sleep 3
-  done
-  if [ -z "$READY" ]; then
-    echo "E2E app server did not start on :${E2E_PORT}; see $ARTIFACT_DIR/e2e-server.log" >&2
-    exit 1
-  fi
-  pnpm test:e2e:ci
-  kill "$APP_PID" 2>/dev/null || true
-  wait "$APP_PID" 2>/dev/null || true
-  APP_PID=""
+  # The repo config pins webServer to :3000, which breaks the 5291+ rule, so the
+  # local run generates a wrapper config: same suites/projects, server managed by
+  # Playwright itself on 127.0.0.1:${E2E_PORT}. No repo config file is modified.
+  E2E_CONFIG="$ARTIFACT_DIR/playwright.local-ci.config.ts"
+  cat > "$E2E_CONFIG" << EOF
+import { defineConfig } from '@playwright/test';
+import base from '../playwright.config';
+
+const baseConfig = base as unknown as Record<string, unknown>;
+const baseUse = (baseConfig.use ?? {}) as Record<string, unknown>;
+
+// eslint-disable-next-line no-restricted-exports
+export default defineConfig({
+  ...(baseConfig as object),
+  use: { ...baseUse, baseURL: 'http://127.0.0.1:${E2E_PORT}' },
+  webServer: {
+    command: 'PORT=${E2E_PORT} pnpm dev',
+    url: 'http://127.0.0.1:${E2E_PORT}/api/health',
+    reuseExistingServer: false,
+    timeout: 180000,
+  },
+});
+EOF
+  pnpm exec playwright test -c "$E2E_CONFIG" e2e/smoke.spec.ts --project=firefox --reporter=line
+  pnpm exec playwright test -c "$E2E_CONFIG" e2e/url-shortener.spec.ts --project=chromium --reporter=line
+  pnpm exec playwright test -c "$E2E_CONFIG" --reporter=line
 else
   log "Stage e2e: SKIPPED"
 fi
