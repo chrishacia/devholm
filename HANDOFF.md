@@ -76,11 +76,24 @@ RUNBOOK: local-run docs + CI-vs-local-vs-server table + deploy-pause note.
 - **E2E Tests required-check note**: removing the job means the release PR into `main` needs the
   ruleset edit above; CI itself is green-by-construction (mock-only suite).
 
+## Done (2026-12-05 CT, PR #168 follow-up)
+
+- Re-pointed `tests/check-loopback-bind.sh` at the moved compose override: the positive
+  check now requires `127.0.0.1:${COMPOSE_APP_PORT}:3000` in `scripts/local-ci.sh`
+  (generated standalone compose file). ci.yml keeps negative-only regression guards
+  (no 0.0.0.0 / unbound `:3000` mapping, if a mapping ever returns). Base
+  `docker-compose.yml` app-service guard unchanged. Check NOT weakened: same
+  fail-closed intent, negative patterns sanity-tested (bare `0.0.0.0:3000`,
+  `0.0.0.0:${...}`, unbound `"${...}:3000"`, generic ci.yml `0.0.0.0` all MATCH).
+- Local evidence: `bash tests/check-loopback-bind.sh` → `ok: app bind is pinned
+to 127.0.0.1` (exit 0); `pnpm lint` → 0 errors (4 pre-existing warnings);
+  `pnpm type-check` → clean (exit 0). shellcheck clean.
+
 ## Exact next step
 
-Rewrite .github/workflows/ci.yml (keep loopback-bind/changes/lint/unit-tests/build/security
-with timeouts; drop services from unit-tests; delete sync-framework/postgres-integration/
-e2e-tests/docker/deploy; rewire needs + checkout refs).
+Wrapper: run local gates after exit, push with explicit refspec, open/update draft
+PR #168 (Refs #167, never Closes), remove worktree. No further code changes needed
+for the loopback-bind job.
 
 ## Resume
 
