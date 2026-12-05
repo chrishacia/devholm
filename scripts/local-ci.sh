@@ -236,7 +236,7 @@ if ! should_skip compose; then
 services:
   app-local-ci:
     build:
-      context: .
+      context: $ROOT_DIR
       dockerfile: Dockerfile
     ports:
       - "127.0.0.1:${COMPOSE_APP_PORT}:3000"
