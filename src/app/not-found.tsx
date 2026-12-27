@@ -7,7 +7,7 @@ import { AnalyticsTracker } from '@/components/analytics';
 // This is required because Next.js prerenders this page statically
 export default function NotFound() {
   return (
-    <Container maxWidth="md">
+    <Container maxWidth="md" data-not-found>
       {/* Track 404 errors */}
       <Suspense fallback={null}>
         <AnalyticsTracker statusCode={404} />

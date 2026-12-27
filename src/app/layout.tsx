@@ -4,6 +4,7 @@ import { Inter, Crimson_Pro, JetBrains_Mono } from 'next/font/google';
 import { Providers } from './providers';
 import { AnalyticsTracker } from '@/components/analytics';
 import { getSeoSiteSettings, buildRootMetadata } from '@/lib/seo/metadata';
+import { DevholmUmami } from '@user/extensions/analytics/DevholmUmami';
 import './globals.css';
 
 const inter = Inter({
@@ -68,6 +69,7 @@ export default function RootLayout({
         <Suspense fallback={null}>
           <AnalyticsTracker />
         </Suspense>
+        <DevholmUmami />
       </body>
     </html>
   );

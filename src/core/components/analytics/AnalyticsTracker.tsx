@@ -14,6 +14,8 @@
  * to avoid skewing analytics with owner activity.
  */
 
+import { isInvitationPath } from '@/lib/private-paths';
+import { visitorOptedOut } from '@/lib/visitor-opt-out';
 import { useEffect, useRef } from 'react';
 import { usePathname, useSearchParams } from 'next/navigation';
 import { useSession } from 'next-auth/react';
@@ -167,6 +169,9 @@ export async function trackPageView(options: {
   pageTitle?: string;
   statusCode?: number;
 }): Promise<void> {
+  // Send nothing and create no session marker.
+  if (visitorOptedOut() || isInvitationPath(options.pagePath)) return;
+
   try {
     const sessionId = getOrCreateSessionId();
     const referrer = getCleanReferrer();

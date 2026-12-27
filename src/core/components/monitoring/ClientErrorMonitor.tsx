@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect } from 'react';
+import { visitorOptedOut } from '@/lib/visitor-opt-out';
 
 interface ErrorPayload {
   message: string;
@@ -13,6 +14,8 @@ interface ErrorPayload {
 }
 
 function sendError(payload: ErrorPayload) {
+  if (visitorOptedOut()) return;
+
   const body = JSON.stringify(payload);
 
   if (typeof navigator !== 'undefined' && typeof navigator.sendBeacon === 'function') {

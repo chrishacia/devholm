@@ -6,6 +6,7 @@
  * Privacy-focused: No PII stored, data is aggregated for insights.
  */
 
+import { isInvitationPath } from '../lib/private-paths';
 import { getDb } from './index';
 
 const RAW_PAGE_VIEW_RETENTION_DAYS = 180;
@@ -306,6 +307,8 @@ export function formatCompactNumber(value: number): string {
  * Record a page view
  */
 export async function recordPageView(input: PageViewInput): Promise<void> {
+  if (isInvitationPath(input.pagePath)) return;
+
   const db = getDb();
 
   const referrerDomain = extractDomain(input.referrerUrl);

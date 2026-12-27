@@ -33,6 +33,17 @@ export default function PrivacyNotice({ effectiveDate }: { effectiveDate: Date }
           </p>
 
           <h2>Analytics</h2>
+          {/* Approved wording: Chris, 2026-12-27, chrishacia/studio-deploy#531. Do not edit without his yes. */}
+          <p>
+            We run our own copy of Umami at stats.hacia.net to count visits and simple actions, such
+            as which buttons and links are clicked, how far a page is scrolled, how long a visit
+            lasts, when something breaks, and in our games, things like starting or finishing a
+            level. It never records your name, email address, messages or anything you type. It uses
+            no cookies, and uses your IP address only to work out a rough location, without storing
+            it. If your browser asks not to be tracked, we send nothing. Detailed records are
+            deleted after about 180 days.
+          </p>
+          {/* Draft wording about this site's own tracker. It still needs Chris's yes. */}
           <p>
             We run our own first-party analytics on this site. It is not the fleet Umami collector.
             It records visits such as the page path and title, a referring site, campaign tags in a
