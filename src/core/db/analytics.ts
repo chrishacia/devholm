@@ -956,20 +956,27 @@ export async function getReferrerDetails(
 }
 
 /**
- * Clean up old page view data (keep aggregates)
- * Production retention on devholm.com is enforced by the host timer
- * devholm-analytics-purge.timer, which runs daily at 03:45 UTC.
+ * Delete detailed records older than the cutoff: page views, and the session
+ * summaries whose last activity is older. Aggregates are kept.
+ * Both deletes succeed or neither does. Returns the number of page views deleted.
+ *
+ * Nothing in the app calls this on a schedule. On devholm.com a host timer does
+ * the deleting; see docs/devholm-com-privacy.md.
  */
 export async function cleanupOldPageViews(
   daysToKeep: number = RAW_PAGE_VIEW_RETENTION_DAYS
 ): Promise<number> {
-  const db = getDb();
   const cutoffDate = new Date();
   cutoffDate.setUTCDate(cutoffDate.getUTCDate() - daysToKeep);
 
-  const result = await db('analytics_page_views').where('created_at', '<', cutoffDate).delete();
+  return getDb().transaction(async (trx) => {
+    const deletedPageViews = await trx('analytics_page_views')
+      .where('created_at', '<', cutoffDate)
+      .delete();
+    await trx('analytics_sessions').where('ended_at', '<', cutoffDate).delete();
 
-  return result;
+    return deletedPageViews;
+  });
 }
 
 // =============================================================================

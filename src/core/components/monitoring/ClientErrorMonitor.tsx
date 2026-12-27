@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect } from 'react';
+import { hidePrivatePaths } from '@/lib/private-paths';
 import { visitorOptedOut } from '@/lib/visitor-opt-out';
 
 interface ErrorPayload {
@@ -16,7 +17,9 @@ interface ErrorPayload {
 function sendError(payload: ErrorPayload) {
   if (visitorOptedOut()) return;
 
-  const body = JSON.stringify(payload);
+  const body = JSON.stringify(payload, (_key, value) =>
+    typeof value === 'string' ? hidePrivatePaths(value) : value
+  );
 
   if (typeof navigator !== 'undefined' && typeof navigator.sendBeacon === 'function') {
     const blob = new Blob([body], { type: 'application/json' });

@@ -1,6 +1,10 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { z } from 'zod';
+import { hidePrivatePaths } from '@/lib/private-paths';
 import { checkRateLimit, getClientIp, rateLimitHeaders, RateLimits } from '@/lib/rate-limiter';
+
+// The browser does this too; the server does not rely on it.
+const hidden = (value?: string) => (value === undefined ? undefined : hidePrivatePaths(value));
 
 const clientErrorSchema = z.object({
   message: z.string().min(1).max(2000),
@@ -9,7 +13,7 @@ const clientErrorSchema = z.object({
   pathname: z.string().max(500).optional(),
   kind: z.enum(['error', 'unhandledrejection']).default('error'),
   userAgent: z.string().max(1200).optional(),
-  timestamp: z.string().optional(),
+  timestamp: z.string().max(100).optional(),
 });
 
 export async function POST(request: NextRequest) {
@@ -28,7 +32,8 @@ export async function POST(request: NextRequest) {
   }
 
   try {
-    const parsed = clientErrorSchema.safeParse(await request.json());
+    // Unreadable JSON is refused like any other bad payload; its text is not logged.
+    const parsed = clientErrorSchema.safeParse(await request.json().catch(() => null));
     if (!parsed.success) {
       return NextResponse.json(
         { error: 'Invalid payload', details: parsed.error.flatten() },
@@ -39,12 +44,12 @@ export async function POST(request: NextRequest) {
     const data = parsed.data;
     console.error('[client-error]', {
       kind: data.kind,
-      message: data.message,
-      source: data.source,
-      pathname: data.pathname,
-      userAgent: data.userAgent,
-      timestamp: data.timestamp,
-      stack: data.stack,
+      message: hidden(data.message),
+      source: hidden(data.source),
+      pathname: hidden(data.pathname),
+      userAgent: hidden(data.userAgent),
+      timestamp: hidden(data.timestamp),
+      stack: hidden(data.stack),
     });
 
     return NextResponse.json({ ok: true }, { headers: rateLimitHeaders(rateLimit) });

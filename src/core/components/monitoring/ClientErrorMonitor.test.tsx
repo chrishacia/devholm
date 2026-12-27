@@ -33,4 +33,17 @@ describe('ClientErrorMonitor opt-out', () => {
     report();
     expect(fetchMock).toHaveBeenCalledOnce();
   });
+
+  it('shortens private page addresses in the report', () => {
+    window.history.replaceState({}, '', '/invite/example-value');
+    try {
+      render(<ClientErrorMonitor />);
+      report();
+      const { body } = fetchMock.mock.calls[0][1];
+      expect(JSON.parse(body).pathname).toBe('/invite/[hidden]');
+      expect(body).not.toContain('example-value');
+    } finally {
+      window.history.replaceState({}, '', '/');
+    }
+  });
 });
