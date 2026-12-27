@@ -262,7 +262,7 @@ The core write function. Called by the tracking API after all server-side enrich
 
 #### `cleanupOldPageViews(daysToKeep?: number): Promise<number>`
 
-Deletes raw `analytics_page_views` rows older than `daysToKeep` days (default: **180 days**). Aggregated tables (`analytics_daily_stats`, `analytics_referrers`) hold all-time data.
+Deletes raw `analytics_page_views` rows older than `daysToKeep` days (default: **180 days**), and `analytics_sessions` rows whose last activity (`ended_at`) is older than the same cutoff, in one transaction. Returns the number of page views deleted. Aggregated tables (`analytics_daily_stats`, `analytics_referrers`) hold all-time data.
 
 ---
 
@@ -625,15 +625,15 @@ The read API (`GET /api/analytics`) requires a valid NextAuth session. Without a
 
 ## 10. Data Retention
 
-Raw page view events (`analytics_page_views`) are subject to cleanup via:
+Raw page view events (`analytics_page_views`) and session summaries (`analytics_sessions`) are subject to cleanup via:
 
 ```typescript
-await cleanupOldPageViews(); // Delete events older than 180 days
+await cleanupOldPageViews(); // Delete events and sessions older than 180 days
 ```
 
 - The cleanup helper defaults to **180 days**, using a UTC cutoff. Template operators schedule their own cleanup.
 - Aggregated tables (`analytics_daily_stats`, `analytics_referrers`) accumulate all-time statistics indefinitely.
-- The devholm.com deployment enforces the 180-day cutoff through a daily host timer. See [the deployment settings for the devholm.com notice](docs/devholm-com-privacy.md).
+- The devholm.com deployment enforces the 180-day cutoff on page views through a daily host timer, which must also cover sessions before the notice is published. See [the deployment settings for the devholm.com notice](docs/devholm-com-privacy.md).
 
 ---
 

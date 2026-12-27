@@ -14,12 +14,13 @@ describe('cleanupOldPageViews', () => {
     { daysToKeep: undefined, cutoff: '2026-05-31T03:45:00.000Z' },
     { daysToKeep: 30, cutoff: '2026-10-28T03:45:00.000Z' },
   ])(
-    'deletes detailed rows before $cutoff and returns the count',
+    'deletes page views and sessions before $cutoff and returns the page view count',
     async ({ daysToKeep, cutoff }) => {
-      const deleteRows = vi.fn().mockResolvedValue(12);
+      const deleteRows = vi.fn().mockResolvedValueOnce(12).mockResolvedValueOnce(5);
       const where = vi.fn().mockReturnValue({ delete: deleteRows });
       const table = vi.fn().mockReturnValue({ where });
-      vi.mocked(getDb).mockReturnValueOnce(table as unknown as ReturnType<typeof getDb>);
+      const transaction = vi.fn((run: (trx: typeof table) => Promise<number>) => run(table));
+      vi.mocked(getDb).mockReturnValueOnce({ transaction } as unknown as ReturnType<typeof getDb>);
 
       // Freeze and restore the clock inside each case so other tests use real time.
       vi.useFakeTimers();
@@ -30,9 +31,13 @@ describe('cleanupOldPageViews', () => {
             ? await cleanupOldPageViews()
             : await cleanupOldPageViews(daysToKeep);
         expect(count).toBe(12);
-        expect(table.mock.calls).toEqual([['analytics_page_views']]);
-        expect(where).toHaveBeenCalledWith('created_at', '<', new Date(cutoff));
-        expect(deleteRows).toHaveBeenCalledOnce();
+        expect(transaction).toHaveBeenCalledOnce();
+        expect(table.mock.calls).toEqual([['analytics_page_views'], ['analytics_sessions']]);
+        expect(where.mock.calls).toEqual([
+          ['created_at', '<', new Date(cutoff)],
+          ['ended_at', '<', new Date(cutoff)],
+        ]);
+        expect(deleteRows).toHaveBeenCalledTimes(2);
       } finally {
         vi.useRealTimers();
       }

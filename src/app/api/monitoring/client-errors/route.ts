@@ -1,6 +1,10 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { z } from 'zod';
+import { hidePrivatePaths } from '@/lib/private-paths';
 import { checkRateLimit, getClientIp, rateLimitHeaders, RateLimits } from '@/lib/rate-limiter';
+
+// The browser does this too; the server does not rely on it.
+const hidden = (value?: string) => (value === undefined ? undefined : hidePrivatePaths(value));
 
 const clientErrorSchema = z.object({
   message: z.string().min(1).max(2000),
@@ -39,12 +43,12 @@ export async function POST(request: NextRequest) {
     const data = parsed.data;
     console.error('[client-error]', {
       kind: data.kind,
-      message: data.message,
-      source: data.source,
-      pathname: data.pathname,
+      message: hidden(data.message),
+      source: hidden(data.source),
+      pathname: hidden(data.pathname),
       userAgent: data.userAgent,
       timestamp: data.timestamp,
-      stack: data.stack,
+      stack: hidden(data.stack),
     });
 
     return NextResponse.json({ ok: true }, { headers: rateLimitHeaders(rateLimit) });
