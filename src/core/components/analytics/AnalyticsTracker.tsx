@@ -162,11 +162,22 @@ function getCleanReferrer(): string | undefined {
 // Tracking Function (exported for use in other components)
 // =============================================================================
 
+/** Do Not Track or Global Privacy Control: send nothing and create no session marker. */
+function visitorOptedOut(): boolean {
+  if (typeof navigator === 'undefined') return false;
+  const { doNotTrack, globalPrivacyControl } = navigator as Navigator & {
+    globalPrivacyControl?: boolean;
+  };
+  return globalPrivacyControl === true || doNotTrack === '1' || doNotTrack === 'yes';
+}
+
 export async function trackPageView(options: {
   pagePath: string;
   pageTitle?: string;
   statusCode?: number;
 }): Promise<void> {
+  if (visitorOptedOut()) return;
+
   try {
     const sessionId = getOrCreateSessionId();
     const referrer = getCleanReferrer();
