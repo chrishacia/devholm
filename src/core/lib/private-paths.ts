@@ -3,10 +3,13 @@ export function isInvitationPath(path: string): boolean {
   return /^\/+invite(?:[/?#]|$)/i.test(path.trim());
 }
 
-/** Shortens private page addresses wherever one appears in a piece of text. */
+/**
+ * Shortens private page addresses wherever one appears in a piece of text,
+ * including encoded (%2F, %252F) and escaped (\/) slashes.
+ */
 export function hidePrivatePaths(text: string): string {
   return text.replace(
-    /((?:\/|%2F)(?:invite|invitations)(?:\/|%2F)+)[^\s/?#:()'"<>&]+/gi,
+    /((?:(?<![\w-])|%(?:25)*2F)(?:invite|invitations)(?:(?:\\?\/|%(?:25)*2F)\.{0,2})+)[^\s/\\?#:()'"<>&]+/gi,
     '$1[hidden]'
   );
 }

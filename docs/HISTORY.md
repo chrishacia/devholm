@@ -6,9 +6,9 @@ What was broken or missing, and how it got better. Newest first; one heading per
 
 **Now:** being built · in the release branch, not live
 
-| Date       | From                                                       | To                                                              | Why, and what we learned                                                                                                                                                                               | Proof                                                        |
-| ---------- | ---------------------------------------------------------- | --------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------ |
-| 2026-12-27 | The clean-up deleted old page views and kept every session | It deletes old page views and old sessions together, or neither | The sessions table was added later and the clean-up was never extended. A new table with visitor records needs its clean-up in the same change. The server's own daily job still has to be updated too | `src/core/db/analytics-cleanup-postgres.integration.test.ts` |
+| Date       | From                                                       | To                                                              | Why, and what we learned                                                                                                                       | Proof                                                        |
+| ---------- | ---------------------------------------------------------- | --------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------ |
+| 2026-12-27 | The clean-up deleted old page views and kept every session | It deletes old page views and old sessions together, or neither | The sessions table was added later and the clean-up was never extended. A new table with visitor records needs its clean-up in the same change | `src/core/db/analytics-cleanup-postgres.integration.test.ts` |
 
 ## Production dependency findings
 

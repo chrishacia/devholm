@@ -633,7 +633,7 @@ await cleanupOldPageViews(); // Delete events and sessions older than 180 days
 
 - The cleanup helper defaults to **180 days**, using a UTC cutoff. Template operators schedule their own cleanup.
 - Aggregated tables (`analytics_daily_stats`, `analytics_referrers`) accumulate all-time statistics indefinitely.
-- The devholm.com deployment enforces the 180-day cutoff on page views through a daily host timer, which must also cover sessions before the notice is published. See [the deployment settings for the devholm.com notice](docs/devholm-com-privacy.md).
+- The devholm.com deployment enforces the 180-day cutoff through a daily host timer, which must run the same two deletes. See [the deployment settings for the devholm.com notice](docs/devholm-com-privacy.md).
 
 ---
 

@@ -8,7 +8,7 @@ The notice is off in standard DevHolm template installs. The devholm.com deploym
 
 The host-level `devholm-analytics-purge.timer` runs daily at 03:45 UTC and removes detailed page views older than 180 days. Aggregate counts are retained. The app's on-demand helper, `cleanupOldPageViews()`, uses the same cutoff and also deletes old `analytics_sessions` rows.
 
-**Before step 1:** the timer lives on the server, not in this repo, and is only documented to cover page views. Do not set the date until it also deletes old sessions, or the notice's "about 180 days" is not true. The timer must run the same two deletes as the helper:
+**Before step 1:** the timer lives on the server, not in this repo. Confirm that it runs both deletes, the same as the helper:
 
 ```sql
 BEGIN;
@@ -16,8 +16,6 @@ DELETE FROM analytics_page_views WHERE created_at < now() - interval '180 days';
 DELETE FROM analytics_sessions WHERE ended_at < now() - interval '180 days';
 COMMIT;
 ```
-
-The first run removes every older session row at once, so take and verify a backup first.
 
 ## Umami
 

@@ -13,7 +13,7 @@ const clientErrorSchema = z.object({
   pathname: z.string().max(500).optional(),
   kind: z.enum(['error', 'unhandledrejection']).default('error'),
   userAgent: z.string().max(1200).optional(),
-  timestamp: z.string().optional(),
+  timestamp: z.string().max(100).optional(),
 });
 
 export async function POST(request: NextRequest) {
@@ -32,7 +32,8 @@ export async function POST(request: NextRequest) {
   }
 
   try {
-    const parsed = clientErrorSchema.safeParse(await request.json());
+    // Unreadable JSON is refused like any other bad payload; its text is not logged.
+    const parsed = clientErrorSchema.safeParse(await request.json().catch(() => null));
     if (!parsed.success) {
       return NextResponse.json(
         { error: 'Invalid payload', details: parsed.error.flatten() },
@@ -46,8 +47,8 @@ export async function POST(request: NextRequest) {
       message: hidden(data.message),
       source: hidden(data.source),
       pathname: hidden(data.pathname),
-      userAgent: data.userAgent,
-      timestamp: data.timestamp,
+      userAgent: hidden(data.userAgent),
+      timestamp: hidden(data.timestamp),
       stack: hidden(data.stack),
     });
 
