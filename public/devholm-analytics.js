@@ -16,7 +16,7 @@
   markMissing();
   // Admin pages and invitation links are never sent: their addresses and titles are private.
   window.devholmTrackFilter = function (type, payload) {
-    if (/^\/(admin|invite)(\/|$)/.test(window.location.pathname)) return null;
+    if (/^\/+(admin|invite)(\/|$)/i.test(window.location.pathname)) return null;
     if (/\/(admin|invite)(\/|$)/.test(payload.url || '')) return null;
     if (typeof window.studioTrackFilter !== 'function') return null;
     if (/\/(admin|invite)(\/|$|\?)/.test(payload.referrer || '')) payload.referrer = '';

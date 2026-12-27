@@ -577,6 +577,7 @@ interface ReferrerPages {
 | No cookies      | Session ID is stored in `sessionStorage` (tab-scoped, not persistent). |
 | No PII          | No name, email, or identifiable data is collected at any point.        |
 | Opt-out         | Do Not Track and Global Privacy Control send nothing (browser check).  |
+| Invitations     | `/invite` paths carry a sign-in token and are never sent or stored.    |
 | Admin exclusion | Authenticated users are automatically excluded from tracking.          |
 | Bot exclusion   | Bot events are flagged and excluded from all dashboard queries.        |
 

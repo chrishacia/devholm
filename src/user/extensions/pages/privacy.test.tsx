@@ -49,6 +49,15 @@ describe('devholm.com privacy notice', () => {
         'We run our own copy of Umami at stats.hacia.net to count visits and simple actions, such as which buttons and links are clicked, how far a page is scrolled, how long a visit lasts, when something breaks, and in our games, things like starting or finishing a level. It never records your name, email address, messages or anything you type. It uses no cookies, and uses your IP address only to work out a rough location, without storing it. If your browser asks not to be tracked, we send nothing. Detailed records are deleted after about 180 days.'
       )
     ).toBeInTheDocument();
+    // The site's own tracker is described only here; these two draft paragraphs must stay.
+    expect(
+      screen.getByText(/^We run our own first-party analytics on this site\..*ch_analytics_session/)
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText(
+        'We will delete detailed analytics records after about 180 days. Totals (aggregate counts) are kept.'
+      )
+    ).toBeInTheDocument();
     expect(screen.getByText(/We delete these logs after about 15 days/)).toBeInTheDocument();
     expect(screen.queryByText(/we keep contact messages for/i)).not.toBeInTheDocument();
     expect(screen.getAllByRole('link', { name: 'Contact form' })).toHaveLength(2);

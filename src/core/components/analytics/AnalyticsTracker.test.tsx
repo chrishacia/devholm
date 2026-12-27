@@ -27,8 +27,19 @@ describe('trackPageView opt-out', () => {
     expect(sessionStorage).toHaveLength(0);
   });
 
-  it('still counts a visit without a signal', async () => {
-    await trackPageView({ pagePath: '/' });
-    expect(fetchMock).toHaveBeenCalledOnce();
-  });
+  it.each(['/invite/example-token', '/invite/accepted', '/Invite/example-token', '/invite'])(
+    'never sends the invitation path %s',
+    async (pagePath) => {
+      await trackPageView({ pagePath });
+      expect(fetchMock).not.toHaveBeenCalled();
+    }
+  );
+
+  it.each(['/', '/invited', '/blog/invite'])(
+    'still counts %s without a signal',
+    async (pagePath) => {
+      await trackPageView({ pagePath });
+      expect(fetchMock).toHaveBeenCalledOnce();
+    }
+  );
 });

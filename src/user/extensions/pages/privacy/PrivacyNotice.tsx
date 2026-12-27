@@ -43,6 +43,18 @@ export default function PrivacyNotice({ effectiveDate }: { effectiveDate: Date }
             it. If your browser asks not to be tracked, we send nothing. Detailed records are
             deleted after about 180 days.
           </p>
+          {/* Draft wording about this site's own tracker. It still needs Chris's yes. */}
+          <p>
+            We run our own first-party analytics on this site. It is not the fleet Umami collector.
+            It records visits such as the page path and title, a referring site, campaign tags in a
+            link, and an approximate country from the network. It does not store your IP address. It
+            doesn&apos;t use cookies for analytics. A short-lived session marker may sit in your
+            tab&apos;s session storage (ch_analytics_session) and goes away when you close the tab.
+          </p>
+          <p>
+            We will delete detailed analytics records after about 180 days. Totals (aggregate
+            counts) are kept.
+          </p>
 
           <h2>Contact form</h2>
           <p>

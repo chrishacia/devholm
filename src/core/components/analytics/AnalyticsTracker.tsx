@@ -14,6 +14,8 @@
  * to avoid skewing analytics with owner activity.
  */
 
+import { isInvitationPath } from '@/lib/private-paths';
+import { visitorOptedOut } from '@/lib/visitor-opt-out';
 import { useEffect, useRef } from 'react';
 import { usePathname, useSearchParams } from 'next/navigation';
 import { useSession } from 'next-auth/react';
@@ -162,21 +164,13 @@ function getCleanReferrer(): string | undefined {
 // Tracking Function (exported for use in other components)
 // =============================================================================
 
-/** Do Not Track or Global Privacy Control: send nothing and create no session marker. */
-function visitorOptedOut(): boolean {
-  if (typeof navigator === 'undefined') return false;
-  const { doNotTrack, globalPrivacyControl } = navigator as Navigator & {
-    globalPrivacyControl?: boolean;
-  };
-  return globalPrivacyControl === true || doNotTrack === '1' || doNotTrack === 'yes';
-}
-
 export async function trackPageView(options: {
   pagePath: string;
   pageTitle?: string;
   statusCode?: number;
 }): Promise<void> {
-  if (visitorOptedOut()) return;
+  // Send nothing and create no session marker.
+  if (visitorOptedOut() || isInvitationPath(options.pagePath)) return;
 
   try {
     const sessionId = getOrCreateSessionId();

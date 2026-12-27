@@ -1,6 +1,7 @@
 import { describe, it, expect, vi } from 'vitest';
 import {
   cleanupOldPageViews,
+  recordPageView,
   scrubSensitiveReferrerParams,
   formatCompactNumber,
 } from './analytics';
@@ -35,6 +36,17 @@ describe('cleanupOldPageViews', () => {
       } finally {
         vi.useRealTimers();
       }
+    }
+  );
+});
+
+describe('recordPageView', () => {
+  it.each(['/invite/example-token', '/INVITE/example-token'])(
+    'writes nothing for the invitation path %s, whatever the browser sends',
+    async (pagePath) => {
+      vi.mocked(getDb).mockClear();
+      await recordPageView({ sessionId: 'session-0001', pagePath });
+      expect(getDb).not.toHaveBeenCalled();
     }
   );
 });
