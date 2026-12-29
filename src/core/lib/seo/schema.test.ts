@@ -122,4 +122,16 @@ describe('seo schema builders', () => {
       },
     ]);
   });
+
+  it('buildArticleJsonLd falls back to the generated share card (#156)', () => {
+    const jsonLd = buildArticleJsonLd({
+      settings,
+      title: 'Post Title',
+      description: 'Post description',
+      url: 'https://example.com/blog/post',
+      datePublished: '2026-01-01T00:00:00.000Z',
+    });
+
+    expect(jsonLd.image).toBe('https://example.com/opengraph-image');
+  });
 });
