@@ -2,6 +2,7 @@ import type { Metadata } from 'next';
 import type { PostWithTags } from '@/db/posts';
 import { getMetadataExtensionData } from '@core/lib/extensions.server';
 import { fetchSiteSettings } from '@/lib/fetchSiteSettings';
+import { DEFAULT_SHARE_IMAGE } from './share-image';
 
 type SiteSettings = Awaited<ReturnType<typeof fetchSiteSettings>>;
 
@@ -62,14 +63,17 @@ function getTwitterCard(
 function getDefaultImage(settings: SiteSettings) {
   return settings.seo.ogImage
     ? toAbsoluteUrl(settings, settings.seo.ogImage)
-    : toAbsoluteUrl(settings, '/og-image.png');
+    : toAbsoluteUrl(settings, DEFAULT_SHARE_IMAGE.url);
 }
 
 function normalizeImages(
   settings: SiteSettings,
   images?: PageMetadataInput['images']
 ): Array<string | URL | { url: string | URL; width?: number; height?: number; alt?: string }> {
-  const source = images && images.length > 0 ? images : [getDefaultImage(settings)];
+  const fallback = settings.seo.ogImage
+    ? settings.seo.ogImage
+    : { ...DEFAULT_SHARE_IMAGE, alt: `${settings.site.name} - ${settings.seo.defaultTitle}` };
+  const source = images && images.length > 0 ? images : [fallback];
   return source.map((image) => {
     if (typeof image === 'string') {
       return toAbsoluteUrl(settings, image);
@@ -193,6 +197,7 @@ export function buildPageMetadata(settings: SiteSettings, input: PageMetadataInp
       title: fullTitle,
       description: input.description,
       url: canonical,
+      siteName: settings.site.name,
       type: input.openGraphType ?? 'website',
       images,
     },

@@ -1,5 +1,6 @@
 import type { BreadcrumbItem, FaqItem } from '@/components/seo/JsonLd';
 import type { SiteSettings } from '@/hooks/useSiteSettings';
+import { DEFAULT_SHARE_IMAGE } from './share-image';
 
 type JsonLdRecord = Record<string, unknown>;
 
@@ -119,7 +120,7 @@ export function buildArticleJsonLd(input: {
     headline: title,
     description,
     url,
-    image: resolveUrl(settings, imageUrl || settings.seo.ogImage || '/og-image.png'),
+    image: resolveUrl(settings, imageUrl || settings.seo.ogImage || DEFAULT_SHARE_IMAGE.url),
     datePublished,
     dateModified: dateModified || datePublished,
     author: {

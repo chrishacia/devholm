@@ -92,6 +92,26 @@ describe('seo metadata builders', () => {
     expect(metadata.twitter?.title).toBe('Blog | DevHolm');
   });
 
+  it('falls back to the generated share card on every page (#156)', () => {
+    const url = 'https://example.com/opengraph-image';
+    const page = buildPageMetadata(settings, { title: 'About', description: 'QA', path: '/about' });
+
+    expect(buildRootMetadata(settings).twitter?.images).toEqual([url]);
+    expect(page.twitter?.images).toEqual([url]);
+    expect(page.openGraph?.images).toEqual([
+      { url, width: 1200, height: 630, alt: 'DevHolm - DevHolm Default' },
+    ]);
+    expect(page.openGraph?.siteName).toBe('DevHolm');
+  });
+
+  it('uses the image from the site settings when there is one', () => {
+    const custom = { ...settings, seo: { ...settings.seo, ogImage: '/uploads/card.png' } };
+    const page = buildPageMetadata(custom, { title: 'About', description: 'QA', path: '/about' });
+
+    expect(page.openGraph?.images).toEqual(['https://example.com/uploads/card.png']);
+    expect(page.twitter?.images).toEqual(['https://example.com/uploads/card.png']);
+  });
+
   it('buildPostMetadata honors canonical override and noindex', () => {
     const metadata = buildPostMetadata(settings, {
       id: 'post-1',
